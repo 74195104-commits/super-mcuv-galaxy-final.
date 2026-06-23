@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super M.C.U.V. Galaxy - Versión Final Certificada</title>
+    
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: true
+            },
+            options: {
+                enableMenu: false
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        :root {
+            --neon-pink: #ff007f;
+            --neon-cyan: #00f0ff;
+            --kawaii-yellow: #ffca3a;
+            --space-purple: #1a0f3b;
+        }
+        body {
+            margin: 0;
+            background: linear-gradient(180deg, #0b071e 0%, var(--space-purple) 50%, #2d1654 100%);
+            color: #fff;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+            height: 100vh;
+            user-select: none;
+        }
+        
+        h1 {
+            margin: 15px 0 5px 0;
+            font-size: 34px;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            color: #fff;
+            text-transform: uppercase;
+            text-shadow: 3px 3px 0 var(--neon-pink), -3px -3px 0 var(--neon-cyan);
+            letter-spacing: 2px;
+        }
+
+        #hud {
+            display: flex;
+            gap: 30px;
+            margin: 10px 0;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 10px 30px;
+            border-radius: 30px;
+            border: 2px solid var(--neon-pink);
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.3);
+            font-weight: bold;
+            font-size: 16px;
+            z-index: 1000;
+        }
+
+        #gameViewport {
+            position: relative;
+            width: 950px;
+            height: 450px;
+            border: 4px solid var(--neon-cyan);
+            border-radius: 16px;
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.4);
+            overflow: hidden;
+            background: #060411;
+        }
+
+        #parallaxBgBg {
+            position: absolute; width: 40000px; height: 100%;
+            background: transparent url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><circle cx="40" cy="50" r="1" fill="white" opacity="0.4"/><circle cx="220" cy="180" r="1" fill="white" opacity="0.3"/><circle cx="150" cy="90" r="1" fill="white" opacity="0.5"/><circle cx="80" cy="240" r="1" fill="white" opacity="0.3"/></svg>') repeat-x;
+            left: 0; top: 0; z-index: 1; pointer-events: none;
+        }
+        #parallaxBgFg {
+            position: absolute; width: 60000px; height: 100%;
+            background: transparent url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><circle cx="20" cy="30" r="2" fill="white" opacity="0.8"/><circle cx="130" cy="140" r="2.5" fill="yellow" opacity="0.7"/><circle cx="170" cy="60" r="1.5" fill="cyan" opacity="0.7"/></svg>') repeat-x;
+            left: 0; top: 0; z-index: 2; pointer-events: none;
+        }
+
+        #gameWorld {
+            position: absolute; width: 100000px; height: 100%; left: 0; top: 0; z-index: 5;
+        }
+
+        #feedbackToast {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%) translateY(-180px);
+            padding: 15px 25px; border-radius: 12px; font-weight: bold; font-size: 15px; z-index: 3000;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 8px 25px rgba(0,0,0,0.8);
+            text-align: center; max-width: 600px; line-height: 1.4;
+        }
+        #feedbackToast.show { transform: translateX(-50%) translateY(0); }
+        .toast-correct { background: #2a9d8f; border: 3px solid #e9c46a; color: white; }
+        .toast-wrong { background: #d90429; border: 3px solid #fff; color: white; }
+
+        .overlay-screen {
+            position: absolute; width: 100%; height: 100%; top: 0; left: 0; z-index: 2500;
+            display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; box-sizing: border-box;
+        }
+        
+        #startScreen { background: radial-gradient(circle, #1a0f3b 20%, #060411 100%); }
+        .menu-title { font-size: 55px; font-family: 'Impact', sans-serif; color: #fff; text-shadow: 4px 4px 0 var(--neon-pink), -4px -4px 0 var(--neon-cyan); margin: 0 0 10px 0; letter-spacing: 3px; animation: pulseTitle 1.5s infinite alternate; }
+        @keyframes pulseTitle { 0% { transform: scale(1); } 100% { transform: scale(1.03); } }
+
+        .start-btn { background: linear-gradient(45deg, var(--neon-pink), #b5005b); color: white; border: 3px solid #fff; padding: 15px 40px; font-size: 22px; font-family: 'Impact', sans-serif; border-radius: 50px; cursor: pointer; box-shadow: 0 0 20px var(--neon-pink); transition: all 0.2s; margin-top: 20px; }
+        .start-btn:hover { transform: scale(1.1); box-shadow: 0 0 35px var(--neon-cyan); background: linear-gradient(45deg, var(--neon-cyan), #00a8b5); }
+
+        #gameOverScreen { background: rgba(224, 0, 71, 0.96); display: none; }
+        #victoryScreen { background: rgba(14, 116, 144, 0.98); border: 4px solid var(--kawaii-yellow); display: none; }
+        .restartBtn { margin-top: 20px; padding: 12px 30px; font-size: 18px; font-weight: bold; background: #000; color: #fff; border: 2px solid #fff; cursor: pointer; border-radius: 8px; z-index: 3000; }
+
+        /* GATITO */
+        #player { position: absolute; width: 36px; height: 44px; z-index: 500; }
+        .cat-helmet { position: absolute; width: 34px; height: 32px; background: rgba(0, 240, 255, 0.35); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 8px var(--neon-cyan); }
+        .cat-ear-l, .cat-ear-r { position: absolute; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 8px solid #ffb6c1; top: -6px; }
+        .cat-ear-l { left: 4px; transform: rotate(-15deg); }
+        .cat-ear-r { right: 4px; transform: rotate(15deg); }
+        .cat-face { position: absolute; width: 28px; height: 20px; background: #fff; border-radius: 50%; top: 6px; left: 3px; display: flex; justify-content: center; align-items: center; }
+        #catExpression { color: #000; font-size: 11px; font-weight: bold; font-family: Arial, sans-serif; letter-spacing: -1px; margin-top: -1px; }
+        .cat-body { position: absolute; width: 26px; height: 18px; background: var(--neon-pink); bottom: 0; left: 4px; border-radius: 6px 6px 2px 2px; border: 1px solid #fff; }
+        .cat-tail { position: absolute; width: 12px; height: 6px; background: #fff; bottom: 4px; left: -6px; border-radius: 3px; }
+
+        /* ESCENARIO */
+        .turbine { position: absolute; border-radius: 50%; border: 6px dashed var(--neon-cyan); box-shadow: 0 0 20px rgba(0, 240, 255, 0.25); display: flex; justify-content: center; align-items: center; box-sizing: border-box; }
+        .turbine-center { width: 24px; height: 24px; background: var(--neon-pink); border: 2px solid #fff; border-radius: 50%; }
+        .turbine-line { position: absolute; width: 100%; height: 3px; background: rgba(255, 255, 255, 0.2); }
+        .platform { position: absolute; background: linear-gradient(45deg, #2b1a4a 25%, #36215d 25%, #36215d 50%, #2b1a4a 50%, #2b1a4a 75%, #36215d 75%); background-size: 16px 16px; border: 3px solid var(--neon-pink); border-radius: 6px; }
+        .mystery-box { position: absolute; width: 38px; height: 38px; background: var(--kawaii-yellow); border: 3px solid #fff; border-radius: 6px; box-shadow: 0 4px 0 #b88f14; display: flex; justify-content: center; align-items: center; font-size: 22px; font-weight: bold; color: #fff; }
+        .mystery-box.hit { background: #575563 !important; border-color: #9290a3 !important; box-shadow: none !important; }
+        .menu-cat-deco { font-size: 50px; margin: 10px; animation: bounce 1s infinite alternate; }
+        @keyframes bounce { 0% { transform: translateY(0); } 100% { transform: translateY(-10px); } }
+
+        /* CUESTIONARIO */
+        #quizPanel { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(12, 8, 30, 0.98); border: 3px solid var(--neon-cyan); border-radius: 12px; padding: 25px; width: 560px; z-index: 2000; box-shadow: 0 0 40px #000; text-align: center; opacity: 0; transition: opacity 0.15s ease-in-out; }
+        .opt-btn { display: block; width: 100%; padding: 12px; margin: 8px 0; background: #1f143a; color: #fff; border: 2px solid var(--neon-pink); border-radius: 8px; cursor: pointer; font-size: 14px; font-family: 'Courier New', monospace; text-align: left; }
+        .opt-btn:hover { background: var(--neon-pink); }
+    </style>
+</head>
+<body>
+
+    <h1>Super M.C.U.V. Galaxy 🐾</h1>
+    
+    <div id="hud">
+        <div>PUNTOS M.C.U.V: <span id="score" style="color: var(--neon-cyan);">500</span></div>
+        <div>RESPONDIDAS: <span id="answeredCount" style="color: var(--kawaii-yellow);">0</span> / 20</div>
+        <div>CORRECTAS: <span id="correctCount" style="color: #2a9d8f;">0</span></div>
+    </div>
+
+    <div id="gameViewport">
+        <div id="parallaxBgBg"></div>
+        <div id="parallaxBgFg"></div>
+        <div id="feedbackToast">Mensaje</div>
+
+        <div id="startScreen" class="overlay-screen">
+            <div class="menu-cat-deco">🚀🐱✨</div>
+            <h2 class="menu-title">SUPER M.C.U.V. GALAXY</h2>
+            <p style="color: var(--neon-cyan); font-size: 15px; max-width: 600px; margin: 5px 0 20px 0; line-height: 1.4;">
+                ¡Física en Movimiento! Responde preguntas sobre <b>Definición, Características, Ecuaciones Angulares y Lineales</b> del M.C.U.V.
+            </p>
+            <button class="start-btn" onclick="startGame()">INICIAR EVALUACIÓN 🐾</button>
+        </div>
+
+        <div id="gameOverScreen" class="overlay-screen">
+            <h2>🚨 EVALUACIÓN FALLIDA 🚨</h2>
+            <p style="font-size: 18px; font-weight: bold;">Tus puntos llegaron a 0. ¡Repasa las ecuaciones y vuelve a intentarlo!</p>
+            <button class="restartBtn" onclick="resetGame(true)">INTENTAR DE NUEVO 🔁</button>
+        </div>
+
+        <div id="victoryScreen" class="overlay-screen">
+            <h2 id="vicTitle" style="font-size: 38px; font-family: 'Impact'; color: var(--kawaii-yellow); margin: 0;">🎉 ¡CIRCUITO COMPLETADO! 🎉</h2>
+            <p id="vicDesc" style="font-size: 17px; font-weight: bold; max-width: 650px; margin: 15px 0; line-height: 1.5;"></p>
+            <button class="restartBtn" onclick="resetGame(true)">REPETIR EXAMEN 🔁</button>
+        </div>
+
+        <div id="gameWorld">
+            <div class="platform" style="width: 100000px; height: 60px; left: -10000px; bottom: 0;"></div>
+            
+            <div id="player">
+                <div class="cat-ear-l"></div><div class="cat-ear-r"></div>
+                <div class="cat-helmet"><div class="cat-face"><div id="catExpression">•ᴥ•</div></div></div>
+                <div class="cat-body"><div class="cat-tail"></div></div>
+            </div>
+        </div>
+
+        <div id="quizPanel">
+            <h3 id="qCategory" style="color: var(--neon-cyan); margin-top: 0; font-size: 14px; letter-spacing: 1px;">CATEGORÍA</h3>
+            <p id="qText" style="line-height: 1.4; font-size: 15px; margin-bottom: 15px; font-weight: bold;">Cargando...</p>
+            <div id="opts"></div>
+        </div>
+    </div>
+
+    <p style="color: #aaa; font-size: 14px; margin-top: 10px;">Controles: <strong>Flechas Izquierda / Derecha</strong> para correr. <strong>Flecha Arriba</strong> para saltar.</p>
+
+<script>
+    // --- MOTOR DE AUDIO RETRO ---
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); }
+    function playSound(type) {
+        if (!audioCtx) return;
+        let osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        let now = audioCtx.currentTime;
+        if (type === 'jump') {
+            osc.type = 'square'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(450, now + 0.12);
+            gain.gain.setValueAtTime(0.15, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+            osc.start(now); osc.stop(now + 0.12);
+        } else if (type === 'coin') {
+            osc.type = 'sine'; osc.frequency.setValueAtTime(587.33, now); osc.frequency.setValueAtTime(880, now + 0.08);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+        } else if (type === 'correct') {
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(523.25, now); osc.frequency.setValueAtTime(659.25, now + 0.1); osc.frequency.setValueAtTime(783.99, now + 0.2); osc.frequency.setValueAtTime(1046.50, now + 0.3);
+            gain.gain.setValueAtTime(0.25, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now); osc.stop(now + 0.5);
+        } else if (type === 'wrong') {
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, now); osc.frequency.linearRampToValueAtTime(90, now + 0.4);
+            gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+            osc.start(now); osc.stop(now + 0.4);
+        }
+    }
+
+    const world = document.getElementById('gameWorld');
+    const player = document.getElementById('player');
+    const catExpression = document.getElementById('catExpression');
+    const quizPanel = document.getElementById('quizPanel');
+    const startScreen = document.getElementById('startScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const victoryScreen = document.getElementById('victoryScreen');
+    const toast = document.getElementById('feedbackToast');
+    const bgBg = document.getElementById('parallaxBgBg');
+    const bgFg = document.getElementById('parallaxBgFg');
+    
+    let gameActive = false, pX = 100, pY = 346, speedX = 0, speedY = 0, isGrounded = true;
+    const gravity = 0.55;
+    
+    let currentScore = 500, totalAnswered = 0, totalCorrect = 0, attachedTurbine = null, attachedAngle = 0;
+    let cooldownTurbineId = null, cooldownTime = 0;
+    let activeTurbines = [], activeBoxes = [], activePlatforms = [], nextGenerationX = 520;
+    let keys = {};
+
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    // --- BANCO DE PREGUNTAS CERTIFICADO ---
+    const theoryQuestions = [
+        // 1. DEFINICIÓN
+        { cat: "1. DEFINICIÓN", q: "¿Cuál es la definición exacta del Movimiento Circular Uniformemente Variado (M.C.U.V.)?", opts: ["Movimiento en línea recta con velocidad angular variable.", "Movimiento sobre una trayectoria circunferencial con aceleración angular constante.", "Movimiento circular donde la velocidad tangencial nunca cambia de módulo."], ans: "Movimiento sobre una trayectoria circunferencial con aceleración angular constante.", feedback: "Definición básica: El M.C.U.V. ocurre en trayectorias circulares y su característica principal es que la aceleración angular es invariable." },
+        { cat: "1. DEFINICIÓN", q: "En la definición del M.C.U.V., si decimos que el movimiento es 'retardado', significa matemáticamente que:", opts: ["La aceleración angular es cero.", "La rapidez angular disminuye de forma uniforme con el tiempo.", "El radio del círculo se reduce constantemente."], ans: "La rapidez angular disminuye de forma uniforme con el tiempo.", feedback: "Retardado 'implica frenado': la velocidad angular disminuye uniformemente debido a una aceleración en sentido opuesto." },
+        { cat: "1. DEFINICIÓN", q: "¿Qué significa que un cuerpo posea un movimiento circular 'variado'?", opts: ["Que cambia el radio de giro a cada instante.", "Que el módulo de su velocidad angular cambia a través del tiempo.", "Que la trayectoria cambia de circular a elíptica."], ans: "Que el módulo de su velocidad angular cambia a través del tiempo.", feedback: "'Variado' indica alteración en la rapidez de rotación ($\\omega$); a diferencia del M.C.U. donde es constante." },
+        { cat: "1. DEFINICIÓN", q: "Complete la definición: En el S.I., el desplazamiento angular representa ______ y se mide formalmente en ______.", opts: ["El ángulo barrido / radianes (rad)", "La distancia lineal / metros (m)", "La aceleración neta / rad/s²"], ans: "El ángulo barrido / radianes (rad)", feedback: "El desplazamiento angular mide la rotación efectuada (el ángulo barrido) y su unidad oficial internacional es el radián." },
+        { cat: "1. DEFINICIÓN", q: "La aceleración angular se define fundamentalmente como:", opts: ["El cambio de la velocidad tangencial por unidad de tiempo.", "La variación de la velocidad angular en un intervalo de tiempo.", "La fuerza centrípeta que empuja el cuerpo hacia afuera."], ans: "La variación de la velocidad angular in un intervalo de tiempo.", feedback: "La aceleración angular ($\\alpha$) mide qué tan rápido cambia la rapidez con la que gira un cuerpo." },
+        // 2. CARACTERÍSTICAS
+        { cat: "2. CARACTERÍSTICAS", q: "¿Cuál de las siguientes magnitudes se mantiene CONSTANTE en el M.C.U.V.?", opts: ["La aceleración angular ($\\alpha$)", "La aceleración centrípeta ($a_c$)", "La velocidad tangencial ($v_t$)", "La velocidad angular ($\\omega$)"], ans: "La aceleración angular ($\\alpha$)", feedback: "La aceleración angular ($\\alpha$) es constante por ley. Las velocidades y la aceleración centrípeta varían continuamente." },
+        { cat: "2. CARACTERÍSTICAS", q: "¿Qué विशेषता describe el comportamiento de la Aceleración Centrípeta en el M.C.U.V.?", opts: ["Es constante en módulo y dirección.", "Su valor cambia constantemente porque depende de la velocidad angular variable.", "Siempre vale cero durante el frenado."], ans: "Su valor cambia constantemente porque depende de la velocidad angular variable.", feedback: "Como $a_c = \\omega^2 \\cdot R$, si la velocidad angular ($\\omega$) varía en el M.C.U.V., la aceleración centrípeta cambia su módulo a cada instante." },
+        { cat: "2. CARACTERÍSTICAS", q: "¿Cuál es la función exclusiva de la Aceleración Tangencial en este movimiento?", opts: ["Modificar únicamente la dirección del vector velocidad lineal.", "Modificar el módulo (valor numérico) de la velocidad tangencial.", "Mantener constante el período de rotación del cuerpo."], ans: "Modificar el módulo (valor numérico) de la velocidad tangencial.", feedback: "La aceleración tangencial altera el tamaño o rapidez de la velocidad lineal, mientras que la centrípeta cambia su dirección." },
+        { cat: "2. CARACTERÍSTICAS", q: "Si los vectores de velocidad angular ($\\omega$) y aceleración angular ($\\alpha$) apuntan en SENTIDOS OPUESTOS, el móvil está:", opts: ["Acelerando su rotación.", "Frenando (movimiento desacelerado).", "Girando en un círculo de mayor radio."], ans: "Frenando (movimiento desacelerado).", feedback: "Vectores opuestos significan desaceleración (frenado). Si apuntaran en el mismo sentido, sería un movimiento acelerado." },
+        { cat: "2. CARACTERÍSTICAS", q: "La aceleración total o neta de una partícula en M.C.U.V. se caracteriza por ser:", opts: ["La suma escalar simple de la aceleración angular y lineal.", "La suma vectorial de las componentes tangencial y centrípeta (perpendiculares entre sí).", "Igual a la aceleración de la gravedad espacial."], ans: "La suma vectorial de las componentes tangencial y centrípeta (perpendiculares entre sí).", feedback: "Las aceleraciones tangencial y centrípeta forman 90°. Su resultante neta se calcula por Pitágoras: $a_{\\text{total}} = \\sqrt{a_t^2 + a_c^2}$." },
+        // 3. ECUACIONES ANGULARES
+        { cat: "3. ECUACIONES ANGULARES", q: "¿Cuál es la ecuación angular correcta para calcular la velocidad angular final ($\\omega_f$)?", opts: ["$v_f = v_o \\pm a_t \\cdot t$", "$\\omega_f = \\omega_o \\cdot t + \\frac{1}{2}\\alpha \\cdot t^2$", "$\\omega_f = \\omega_o \\pm \\alpha \\cdot t$"], ans: "$\\omega_f = \\omega_o \\pm \\alpha \\cdot t$", feedback: "La fórmula lineal homóloga es $v_f = v_o \\pm a \\cdot t$. En versión angular pura es: $\\omega_f = \\omega_o \\pm \\alpha \\cdot t$." },
+        { cat: "3. ECUACIONES ANGULARES", q: "Si un cuerpo parte del reposo y acelera a $2\\text{ rad/s}^2$, ¿cuál será su velocidad angular final tras $4\\text{ segundos}$?", opts: ["$4\\text{ rad/s}$", "$6\\text{ rad/s}$", "$8\\text{ rad/s}$"], ans: "$8\\text{ rad/s}$", feedback: "Aplicando $\\omega_f = \\omega_o + \\alpha \\cdot t$. Al partir del reposo ($\\omega_o = 0$): $0 + (2\\text{ rad/s}^2 \\cdot 4\\text{ s}) = 8\\text{ rad/s}$." },
+        { cat: "3. ECUACIONES ANGULARES", q: "En la ecuación angular: $\\theta = \\omega_o \\cdot t \\pm \\frac{1}{2}\\alpha \\cdot t^2$, ¿cuándo se debe utilizar el signo MENOS ($-$)?", opts: ["Cuando el cuerpo aumenta su velocidad de giro.", "Cuando el movimiento es desacelerado o retardado (frena).", "Cuando el radio de curvatura es menor a 1 metro."], ans: "Cuando el movimiento es desacelerado o retardado (frena).", feedback: "El signo ($-$) se usa estrictamente cuando el objeto disminuye su velocidad angular (frena)." },
+        { cat: "3. ECUACIONES ANGULARES", q: "Un disco gira con $\\omega_o = 10\\text{ rad/s}$ y se detiene ($\\omega_f = 0$) en $5\\text{ segundos}$. ¿Cuánto vale su aceleración angular?", opts: ["$-2\\text{ rad/s}^2$", "$-5\\text{ rad/s}^2$", "$2\\text{ rad/s}^2$"], ans: "$-2\\text{ rad/s}^2$", feedback: "Usando $\\alpha = \\frac{\\omega_f - \\omega_o}{t} \\rightarrow \\frac{0 - 10}{5} = -2\\text{ rad/s}^2$." },
+        { cat: "3. ECUACIONES ANGULARES", q: "¿Qué ecuación permite calcular el desplazamiento angular ($\\theta$) conociendo solo las velocidades angulares y el tiempo, sin usar la aceleración?", opts: ["$\\theta = \\left(\\frac{\\omega_o + \\omega_f}{2}\\right) \\cdot t$", "$\\theta = \\omega_f \\cdot t + \\alpha \\cdot t^2$", "$\\theta = \\frac{\\omega_f^2 - \\omega_o^2}{2 \\cdot R}"], ans: "$\\theta = \\left(\\frac{\\omega_o + \\omega_f}{2}\\right) \\cdot t$", feedback: "Esta fórmula representa el promedio de velocidades angulares multiplicado por el tiempo transcurrido." },
+        // 4. ECUACIONES LINEALES
+        { cat: "4. ECUACIONES LINEALES", q: "¿Qué ecuación relaciona directamente la aceleración tangencial ($a_t$) con la aceleración angular ($\\alpha$)?", opts: ["$a_t = \\alpha \\cdot R$", "$a_t = \\frac{\\alpha}{R}$", "$a_t = \\omega^2 \\cdot R$"], ans: "$a_t = \\alpha \\cdot R$", feedback: "La aceleración tangencial lineal es igual al producto de la aceleración angular por el radio de la trayectoria ($R$)." },
+        { cat: "4. ECUACIONES LINEALES", q: "¿Cuál es la ecuación lineal correcta para determinar la velocidad tangencial final ($v_f$)?", opts: ["$v_f = v_o \\pm a_t \\cdot t$", "$v_f = \\omega_o \\pm \\alpha \\cdot t$", "$v_f = \\frac{s_f - s_o}{R}$"], ans: "$v_f = v_o \\pm a_t \\cdot t$", feedback: "Es la ecuación del M.R.U.V. adaptada a la periferia del círculo, usando velocidades lineales y aceleración tangencial." },
+        { cat: "4. ECUACIONES LINEALES", q: "Si el radio de una turbina es $2\\text{ m}$ y su aceleración angular constante es $3\\text{ rad/s}^2$, ¿cuánto vale su aceleración tangencial?", opts: ["$1.5\\text{ m/s}^2$", "$5\\text{ m/s}^2$", "$6\\text{ m/s}^2$"], ans: "$6\\text{ m/s}^2$", feedback: "Usando la relación lineal-angular: $a_t = \\alpha \\cdot R \\rightarrow a_t = 3\\text{ rad/s}^2 \\cdot 2\\text{ m} = 6\\text{ m/s}^2$." },
+        { cat: "4. ECUACIONES LINEALES", q: "La longitud del arco recorrido de forma periférica ($s$) se calcula linealmente mediante:", opts: ["$s = v_o \\cdot t \\pm \\frac{1}{2}a_t \\cdot t^2$, utilizando metros.", "$s = \\frac{\\theta}{R}$, expresado en radianes.", "$s = \\omega_o \\cdot t + \\alpha \\cdot t$, medido en revoluciones."], ans: "$s = v_o \\cdot t \\pm \\frac{1}{2}a_t \\cdot t^2$, utilizando metros.", feedback: "La longitud de arco es una distancia lineal (metros) recorrida sobre la curva y obedece las leyes lineales del M.R.U.V." },
+        { cat: "4. ECUACIONES LINEALES", q: "Si conocemos la velocidad tangencial inicial y final de una partícula y la distancia recorrida en la curva ($s$), ¿qué ecuación lineal calcula la aceleración tangencial?", opts: ["$v_f^2 = v_o^2 \\pm 2 \\cdot a_t \\cdot s$", "$v_f = \\omega_f \\cdot R$", "$a_t = \\frac{v_f + v_o}{2 \\cdot t}$"], ans: "$v_f^2 = v_o^2 \\pm 2 \\cdot a_t \\cdot s$", feedback: "Ecuación lineal independiente del tiempo. Permite despejar la aceleración tangencial conociendo distancias y velocidades cuadráticas." }
+    ];
+
+    function startGame() { initAudio(); startScreen.style.display = 'none'; gameActive = true; }
+
+    function generateWorldAhead() {
+        while (nextGenerationX < pX + 1300) {
+            let radius = Math.floor(Math.random() * 15) + 75; 
+            let bottomDist = Math.floor(Math.random() * 100) + 70; 
+
+            let tId = 'turb_' + nextGenerationX;
+            let turbEl = document.createElement('div');
+            turbEl.className = 'turbine'; turbEl.id = tId;
+            turbEl.style.width = turbEl.style.height = (radius * 2) + 'px';
+            turbEl.style.left = nextGenerationX + 'px'; turbEl.style.bottom = bottomDist + 'px';
+            turbEl.innerHTML = '<div class="turbine-line"></div><div class="turbine-center"></div>';
+            world.appendChild(turbEl);
+
+            activeTurbines.push({
+                id: tId, el: turbEl, x: nextGenerationX + radius, y: 450 - bottomDist - radius, r: radius,
+                angle: 0, w: Math.random() * 1.5 + 1.2, alpha: (Math.random() * 0.008 + 0.004) * (Math.random() > 0.5 ? 1 : -1)
+            });
+
+            let bId = 'box_' + nextGenerationX;
+            let boxEl = document.createElement('div');
+            boxEl.className = 'mystery-box'; boxEl.id = bId; boxEl.innerText = '?';
+            boxEl.style.left = (nextGenerationX + radius - 19) + 'px'; boxEl.style.bottom = (bottomDist + (radius * 2) + 30) + 'px';
+            world.appendChild(boxEl);
+
+            activeBoxes.push({ id: bId, el: boxEl, x: nextGenerationX + radius - 19, y: 450 - (bottomDist + (radius * 2) + 30) - 38, hit: false });
+
+            let platX = nextGenerationX + (radius * 2) + 40;
+            let platY = Math.floor(Math.random() * 80) + 120; let platW = Math.floor(Math.random() * 40) + 80;  
+
+            let pId = 'plat_' + platX;
+            let platEl = document.createElement('div');
+            platEl.className = 'platform'; platEl.id = pId;
+            platEl.style.width = platW + 'px'; platEl.style.height = '25px'; platEl.style.left = platX + 'px'; platEl.style.bottom = platY + 'px';
+            world.appendChild(platEl);
+
+            activePlatforms.push({ id: pId, el: platEl, x: platX, y: 450 - platY - 25, w: platW, h: 25 });
+            nextGenerationX += (radius * 2) + platW + 120;
+        }
+    }
+
+    function showScreenToast(text, isCorrect, delay) {
+        toast.innerHTML = text; toast.className = isCorrect ? 'show toast-correct' : 'show toast-wrong';
+        if (window.MathJax) { MathJax.typesetPromise([toast]); }
+        setTimeout(() => toast.classList.remove('show'), delay);
+    }
+
+    function gameLoop() {
+        if(!gameActive || quizPanel.style.display === 'block' || gameOverScreen.style.display === 'flex' || victoryScreen.style.display === 'flex') {
+            requestAnimationFrame(gameLoop); return;
+        }
+
+        generateWorldAhead();
+        if (catExpression.innerText !== '^ᴥ^') { catExpression.innerText = '•ᴥ•'; }
+
+        if (cooldownTurbineId && Date.now() > cooldownTime) {
+            cooldownTurbineId = null;
+        }
+
+        activeTurbines.forEach(t => {
+            t.w += t.alpha; if(t.w < 0.5 || t.w > 4.0) t.alpha *= -1; 
+            t.angle += t.w; t.el.style.transform = `rotate(${t.angle}deg)`;
+        });
+
+        if (attachedTurbine) {
+            attachedAngle += attachedTurbine.w * (Math.PI / 180);
+            if (keys['ArrowRight']) { attachedAngle += 0.04; player.style.transform = 'scaleX(1)'; }
+            if (keys['ArrowLeft']) { attachedAngle -= 0.04; player.style.transform = 'scaleX(-1)'; }
+
+            pX = attachedTurbine.x + Math.cos(attachedAngle) * (attachedTurbine.r + 10) - 18;
+            pY = attachedTurbine.y + Math.sin(attachedAngle) * (attachedTurbine.r + 10) - 22;
+
+            if (keys['ArrowUp']) {
+                playSound('jump'); speedY = -11;
+                speedX = Math.cos(attachedAngle) * 4 + (keys['ArrowRight'] ? 5 : keys['ArrowLeft'] ? -5 : 2);
+                
+                cooldownTurbineId = attachedTurbine.id;
+                cooldownTime = Date.now() + 350;
+                
+                attachedTurbine = null; isGrounded = false;
+            }
+        } else {
+            if (keys['ArrowRight']) { speedX = 5; player.style.transform = 'scaleX(1)'; }
+            else if (keys['ArrowLeft']) { speedX = -5; player.style.transform = 'scaleX(-1)'; }
+            else speedX = 0;
+
+            if (keys['ArrowUp'] && isGrounded) { playSound('jump'); speedY = -12; isGrounded = false; }
+
+            speedY += gravity; pX += speedX; pY += speedY;
+            if (speedY > 4) { catExpression.innerText = 'o.o'; }
+            
+            if(pY > 346) { pY = 346; speedY = 0; isGrounded = true; }
+            if(pX < 0) pX = 0;
+            isGrounded = false;
+            
+            if (pY >= 346) { pY = 346; speedY = 0; isGrounded = true; }
+
+            activePlatforms.forEach(plat => {
+                if (pX + 28 >= plat.x && pX <= plat.x + plat.w && (pY + 44) >= plat.y && (pY + 30) <= plat.y && speedY >= 0) {
+                    pY = plat.y - 44; speedY = 0; isGrounded = true;
+                }
+            });
+
+            activeTurbines.forEach(t => {
+                if (t.id === cooldownTurbineId) return;
+
+                let dx = (pX + 18) - t.x, dy = (pY + 22) - t.y, distance = Math.sqrt(dx*dx + dy*dy);
+                if (distance <= t.r + 8 && distance >= t.r - 8) {
+                    attachedTurbine = t; attachedAngle = Math.atan2(dy, dx); speedY = 0; speedX = 0;
+                }
+            });
+        }
+
+        activeBoxes.forEach(b => {
+            if(!b.hit && pX + 28 >= b.x && pX <= b.x + 38 && pY <= b.y + 38 && pY >= b.y + 10 && speedY < 0) {
+                playSound('coin'); b.hit = true; speedY = 2.5; b.el.classList.add('hit'); b.el.innerText = "✓";
+                triggerBoxQuiz();
+            }
+        });
+
+        player.style.left = pX + 'px'; player.style.top = pY + 'px';
+
+        if(pX > 400) {
+            let offset = 400 - pX; world.style.left = offset + 'px';
+            bgBg.style.left = (offset * 0.25) + 'px'; bgFg.style.left = (offset * 0.60) + 'px';
+        } else {
+            world.style.left = '0px'; bgBg.style.left = '0px'; bgFg.style.left = '0px';
+        }
+        requestAnimationFrame(gameLoop);
+    }
+
+    function triggerBoxQuiz() {
+        let qIndex = totalAnswered % theoryQuestions.length;
+        let activeQ = theoryQuestions[qIndex];
+        
+        document.getElementById('qCategory').innerText = `🔬 ${activeQ.cat}`;
+        document.getElementById('qText').innerText = activeQ.q;
+        let optsDiv = document.getElementById('opts'); optsDiv.innerHTML = '';
+
+        let shuffledOptions = [...activeQ.opts].sort(() => Math.random() - 0.5);
+
+        shuffledOptions.forEach((opt, idx) => {
+            let btn = document.createElement('button'); btn.className = 'opt-btn';
+            btn.innerText = `${idx + 1}) ${opt}`;
+            
+            btn.onclick = () => {
+                totalAnswered++;
+                if (opt === activeQ.ans) {
+                    playSound('correct'); currentScore += 500; totalCorrect++;
+                    catExpression.innerText = '^ᴥ^'; setTimeout(() => { catExpression.innerText = '•ᴥ•'; }, 2500);
+                    showScreenToast("✨ ¡EXCELENTE! Concepto correcto. +500 pts.", true, 2500);
+                } else {
+                    playSound('wrong'); currentScore -= 500;
+                    let errorText = `❌ INCORRECTO (-500 pts).<br><small><b>Explicación:</b> ${activeQ.feedback}</small>`;
+                    showScreenToast(errorText, false, 6500);
+                }
+                
+                document.getElementById('score').innerText = currentScore;
+                document.getElementById('answeredCount').innerText = totalAnswered;
+                document.getElementById('correctCount').innerText = totalCorrect;
+                quizPanel.style.display = 'none';
+                quizPanel.style.opacity = '0';
+
+                if (currentScore <= 0) { gameOverScreen.style.display = 'flex'; }
+                else if (totalAnswered >= 20) { evaluateEndGame(); }
+            };
+            optsDiv.appendChild(btn);
+        });
+
+        // CONTROL SÍNCRONO DE MATHJAX PARA EVITAR PARPADEO DE CÓDIGO LATEX
+        quizPanel.style.display = 'block';
+        if (window.MathJax) {
+            MathJax.typesetPromise([quizPanel]).then(() => {
+                quizPanel.style.opacity = '1';
+            });
+        } else {
+            quizPanel.style.opacity = '1';
+        }
+    }
+
+    function evaluateEndGame() {
+        victoryScreen.style.display = 'flex'; let desc = document.getElementById('vicDesc');
+        if(totalCorrect >= 11) {
+            document.getElementById('vicTitle').innerText = "🎉 ¡EXAMEN APROBADO! 🎉";
+            desc.innerHTML = `¡Felicidades! Lograste <span style="color:var(--neon-cyan)">${totalCorrect} de 20</span> aciertos.<br>Dominas la definición, características y ecuaciones del M.C.U.V. 🚀🐾`;
+        } else {
+            document.getElementById('vicTitle').innerText = "📉 DEBES REPASAR 📉";
+            desc.innerHTML = `Completaste el test con <span style="color:var(--neon-pink)">${totalCorrect} de 20</span> correctas.<br>No fue suficiente para pasar. Vuelve a jugar prestando atención a los bloques de retroalimentación explicativa.`;
+        }
+    }
+
+    function resetGame(fullReset) {
+        gameOverScreen.style.display = 'none';
+        victoryScreen.style.display = 'none';
+        currentScore = 500; totalAnswered = 0; totalCorrect = 0; nextGenerationX = 520; pX = 100; pY = 346; speedY = 0; speedX = 0; attachedTurbine = null; isGrounded = true; catExpression.innerText = '•ᴥ•';
+        cooldownTurbineId = null;
+        
+        document.getElementById('score').innerText = currentScore; 
+        document.getElementById('answeredCount').innerText = "0"; 
+        document.getElementById('correctCount').innerText = "0";
+        
+        world.style.left = '0px'; bgBg.style.left = '0px'; bgFg.style.left = '0px';
+        player.style.left = pX + 'px'; player.style.top = pY + 'px';
+
+        // RECOLECCIÓN DE BASURA DEL DOM (EVITA LEAKS DE MEMORIA)
+        activeTurbines.forEach(t => { if(t.el && t.el.parentNode) t.el.parentNode.removeChild(t.el); }); 
+        activeBoxes.forEach(b => { if(b.el && b.el.parentNode) b.el.parentNode.removeChild(b.el); }); 
+        activePlatforms.forEach(p => { if(p.el && p.el.parentNode) p.el.parentNode.removeChild(p.el); });
+        
+        activeTurbines = []; activeBoxes = []; activePlatforms = [];
+        generateWorldAhead();
+    }
+
+    requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
